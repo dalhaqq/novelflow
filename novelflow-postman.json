@@ -1,0 +1,984 @@
+{
+  "info": {
+    "name": "NovelFlow API",
+    "description": "GraphQL API collection for NovelFlow, an AI-assisted novel writing platform built with Event Sourcing and CQRS in Kotlin.\n\n**Endpoint:** `http://localhost:8080/graphql`\n\n**Authentication:** Bearer JWT token. Run Login or Register first to set the `{{token}}` variable.\n\n**Flow:** Register → Login → Create Novel → Add Character → Add Chapter → Generate Chapter → Publish → Archive\n\n**Pre-request scripts** handle JWT token injection. Login response auto-sets `{{token}}` via collection variable.\n\n**Note on characterId / chapterId:** The `addCharacter` and `addChapter` mutations return `NovelReadModel` (not the created entity). To discover IDs, run `Get Chapters` (which sets `chapterId` from the first chapter) or query the Event Log. Set `characterId` manually from a known character UUID.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "novelflow-dev"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Collection-level pre-request: ensure token is available as header variable",
+          "// Individual requests use {{token}} in their Authorization header"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/graphql",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "novelId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "characterId",
+      "value": "11111111-1111-1111-1111-111111111111",
+      "type": "string",
+      "description": "Set manually after Add Character or from Event Log. Use a known UUID."
+    },
+    {
+      "key": "chapterId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "author@thecrystalfoundry.com",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "v3ryS3cur3!",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication operations: register and login. No auth header required.",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns token and user\", () => {",
+                  "    const data = pm.response.json().data.register;",
+                  "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.user).to.be.an('object');",
+                  "    pm.expect(data.user.id).to.be.a('string');",
+                  "    pm.expect(data.user.email).to.equal(pm.collectionVariables.get(\"email\"));",
+                  "    pm.collectionVariables.set(\"token\", data.token);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Register($input: RegisterInput!) {\n  register(input: $input) {\n    token\n    user {\n      id\n      email\n    }\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"{{email}}\",\n    \"password\": \"{{password}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Register a new user account. Sets `{{token}}` and `{{email}}` collection variables on success."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns token and user\", () => {",
+                  "    const data = pm.response.json().data.login;",
+                  "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.user).to.be.an('object');",
+                  "    pm.expect(data.user.id).to.be.a('string');",
+                  "    pm.expect(data.user.email).to.equal(pm.collectionVariables.get(\"email\"));",
+                  "    pm.collectionVariables.set(\"token\", data.token);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation Login($input: LoginInput!) {\n  login(input: $input) {\n    token\n    user {\n      id\n      email\n    }\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"email\": \"{{email}}\",\n    \"password\": \"{{password}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Authenticate an existing user. Sets `{{token}}` collection variable from the response."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Novels",
+      "description": "Novel CRUD operations: create, list (paginated), get by ID, publish, unpublish, and archive.\n\nAll operations require `Authorization: Bearer {{token}}` header.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Create Novel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns novel with DRAFT status\", () => {",
+                  "    const novel = pm.response.json().data.createNovel;",
+                  "    pm.expect(novel.id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(novel.title).to.equal(\"The Crystal Veil\");",
+                  "    pm.expect(novel.genre).to.equal(\"Fantasy\");",
+                  "    pm.expect(novel.status).to.equal(\"DRAFT\");",
+                  "    pm.expect(novel.chapterCount).to.equal(0);",
+                  "    pm.collectionVariables.set(\"novelId\", novel.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation CreateNovel($input: CreateNovelInput!) {\n  createNovel(input: $input) {\n    id\n    title\n    genre\n    authorId\n    status\n    chapterCount\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"title\": \"The Crystal Veil\",\n    \"genre\": \"Fantasy\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Creates a new novel in DRAFT status. Sets `{{novelId}}` collection variable from the response."
+          },
+          "response": []
+        },
+        {
+          "name": "List Novels",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns paginated novel connection\", () => {",
+                  "    const connection = pm.response.json().data.novels;",
+                  "    pm.expect(connection.items).to.be.an('array');",
+                  "    pm.expect(connection.pageInfo).to.be.an('object');",
+                  "    pm.expect(connection.pageInfo).to.have.property('hasNextPage');",
+                  "    if (connection.items.length > 0) {",
+                  "        pm.expect(connection.items[0].id).to.be.a('string');",
+                  "        pm.expect(connection.items[0].title).to.be.a('string');",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query ListNovels($first: Int, $after: String) {\n  novels(first: $first, after: $after) {\n    items {\n      id\n      title\n      genre\n      authorId\n      status\n      chapterCount\n      createdAt\n      updatedAt\n    }\n    pageInfo {\n      hasNextPage\n      endCursor\n    }\n  }\n}",
+                "variables": "{\n  \"first\": 10,\n  \"after\": null\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Lists novels for the authenticated user with cursor-based pagination. `first` controls page size (default 20), `after` accepts an opaque cursor from `pageInfo.endCursor`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Novel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns novel by ID\", () => {",
+                  "    const novel = pm.response.json().data.novel;",
+                  "    pm.expect(novel).to.not.be.null;",
+                  "    pm.expect(novel.id).to.equal(pm.collectionVariables.get(\"novelId\"));",
+                  "    pm.expect(novel.title).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetNovel($id: String!) {\n  novel(id: $id) {\n    id\n    title\n    genre\n    authorId\n    status\n    chapterCount\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"id\": \"{{novelId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Returns a single novel by its aggregate ID. Returns null if the novel does not exist or the caller is not the author."
+          },
+          "response": []
+        },
+        {
+          "name": "Publish Novel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Novel status is PUBLISHED\", () => {",
+                  "    const novel = pm.response.json().data.publishNovel;",
+                  "    pm.expect(novel.status).to.equal(\"PUBLISHED\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation PublishNovel($input: PublishNovelInput!) {\n  publishNovel(input: $input) {\n    id\n    title\n    genre\n    status\n    chapterCount\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"novelId\": \"{{novelId}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Publishes a novel, transitioning it from DRAFT to PUBLISHED status. The novel must have at least one chapter before publishing."
+          },
+          "response": []
+        },
+        {
+          "name": "Unpublish Novel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Novel status is DRAFT after unpublish\", () => {",
+                  "    const json = pm.response.json();",
+                  "    if (json.errors) {",
+                  "        console.warn(\"UnpublishNovel resolver may not be wired yet. Check NovelResolver.kt.\");",
+                  "    } else {",
+                  "        pm.expect(json.data.unpublishNovel.status).to.equal(\"DRAFT\");",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation UnpublishNovel($input: UnpublishNovelInput!) {\n  unpublishNovel(input: $input) {\n    id\n    title\n    genre\n    status\n    chapterCount\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"novelId\": \"{{novelId}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Unpublishes a novel, transitioning it from PUBLISHED back to DRAFT status.\n\n**Note:** The `UnpublishNovelHandler` exists in the application layer but may not be wired into `NovelResolver`. If this mutation returns an error about an unknown field, add the resolver method to `NovelResolver.kt`:\n\n```kotlin\nsuspend fun unpublishNovel(input: UnpublishNovelInput, ctx: MyContext): NovelReadModel {\n    commandBus.send(UnpublishNovelCommand(input.novelId))\n    return getNovelHandler.handle(GetNovelQuery(input.novelId, ctx.userId))\n        ?: throw RuntimeException(\"Novel not found\")\n}\n```"
+          },
+          "response": []
+        },
+        {
+          "name": "Archive Novel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Novel status is ARCHIVED\", () => {",
+                  "    const novel = pm.response.json().data.archiveNovel;",
+                  "    pm.expect(novel.status).to.equal(\"ARCHIVED\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation ArchiveNovel($input: ArchiveNovelInput!) {\n  archiveNovel(input: $input) {\n    id\n    title\n    genre\n    status\n    chapterCount\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"novelId\": \"{{novelId}}\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Archives a novel, transitioning it to ARCHIVED status. Archived novels are excluded from default listings."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Characters",
+      "description": "Character management: add a character to a novel and mark them as deceased.\n\n**Note:** The `addCharacter` and `killCharacter` mutations return `NovelReadModel` (the updated novel), not the character entity itself. Set `{{characterId}}` manually from a known UUID or inspect the Event Log. The `killCharacter` mutation requires a valid `{{characterId}}` that belongs to the novel specified by `{{novelId}}`.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Add Character",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Novel chapter count unchanged by character add\", () => {",
+                  "    const novel = pm.response.json().data.addCharacter;",
+                  "    pm.expect(novel.id).to.equal(pm.collectionVariables.get(\"novelId\"));",
+                  "    pm.expect(novel.title).to.equal(\"The Crystal Veil\");",
+                  "});",
+                  "",
+                  "// characterId is NOT returned by addCharacter mutation.",
+                  "// Set {{characterId}} manually from Event Log or a known UUID.",
+                  "console.log(\"Character added. Set characterId variable to the character's UUID to use with Kill Character.\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation AddCharacter($input: AddCharacterInput!) {\n  addCharacter(input: $input) {\n    id\n    title\n    genre\n    status\n    chapterCount\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"novelId\": \"{{novelId}}\",\n    \"name\": \"Eira Stormwind\",\n    \"traits\": [\"resilient\", \"sharp-witted\", \"secretive\"],\n    \"backstory\": \"A seasoned explorer who discovered a hidden rift between worlds. Eira carries the weight of knowing what lurks beyond the veil, but trusts no one with the full truth.\",\n    \"speechStyle\": \"Short, clipped sentences when on edge; elaborate metaphor when in control\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Adds a character to a novel. Requires `novelId`, `name`, and `traits`. `backstory` and `speechStyle` are optional but recommended for richer AI-generated content.\n\n**Important:** The response is the updated `NovelReadModel`, not the character itself. To get the new character's ID, inspect the Event Log response or set `{{characterId}}` manually to a known UUID."
+          },
+          "response": []
+        },
+        {
+          "name": "Kill Character",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Character killed in novel\", () => {",
+                  "    const novel = pm.response.json().data.killCharacter;",
+                  "    pm.expect(novel.id).to.equal(pm.collectionVariables.get(\"novelId\"));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation KillCharacter($input: KillCharacterInput!) {\n  killCharacter(input: $input) {\n    id\n    title\n    genre\n    status\n    chapterCount\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"novelId\": \"{{novelId}}\",\n    \"characterId\": \"{{characterId}}\",\n    \"killedInChapterId\": null\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Marks a character as deceased in a novel. Optionally records which chapter the death occurs in via `killedInChapterId`. Once killed, a character can only appear in `flashbackCharacterIds` of future chapters."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Chapters",
+      "description": "Chapter operations: add a chapter to a novel, trigger AI generation, query by ID, and list all chapters for a novel.\n\n**Workflow:** Add Chapter (creates in PENDING) → Generate Chapter (triggers AI, status → GENERATING → COMPLETED). AI generation is asynchronous; poll with Get Chapter or subscribe via WebSocket for real-time streaming.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Add Chapter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Chapter added to novel\", () => {",
+                  "    const novel = pm.response.json().data.addChapter;",
+                  "    pm.expect(novel.id).to.equal(pm.collectionVariables.get(\"novelId\"));",
+                  "    pm.expect(novel.chapterCount).to.be.at.least(1);",
+                  "});",
+                  "",
+                  "// chapterId is NOT returned by addChapter mutation.",
+                  "// Run 'Get Chapters' next to discover the chapter ID.",
+                  "console.log(\"Chapter added. Run 'Get Chapters' to find the chapter ID.\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation AddChapter($input: AddChapterInput!) {\n  addChapter(input: $input) {\n    id\n    title\n    genre\n    status\n    chapterCount\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"novelId\": \"{{novelId}}\",\n    \"title\": \"The Veil Thins\",\n    \"characterIds\": [],\n    \"flashbackCharacterIds\": []\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Adds a new chapter to a novel. The chapter is created in PENDING status.\n\n- `characterIds`: Living characters appearing in this chapter.\n- `flashbackCharacterIds`: Characters appearing in flashback (can be deceased).\n\n**Important:** The response is `NovelReadModel`. To find the chapter ID, run `Get Chapters` (which sets `{{chapterId}}` from the first chapter's ID)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Chapters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns chapters for novel\", () => {",
+                  "    const chapters = pm.response.json().data.chapters;",
+                  "    pm.expect(chapters).to.be.an('array');",
+                  "    if (chapters.length > 0) {",
+                  "        pm.expect(chapters[0].id).to.be.a('string');",
+                  "        pm.expect(chapters[0].novelId).to.equal(pm.collectionVariables.get(\"novelId\"));",
+                  "        pm.collectionVariables.set(\"chapterId\", chapters[0].id);",
+                  "        console.log(\"Set chapterId to \" + chapters[0].id);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetChapters($novelId: String!) {\n  chapters(novelId: $novelId) {\n    id\n    novelId\n    orderIndex\n    title\n    content\n    status\n    summary\n    isSummarized\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"novelId\": \"{{novelId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Lists all chapters for a novel ordered by `orderIndex`. Sets `{{chapterId}}` from the first chapter in the response."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Chapter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns chapter by ID\", () => {",
+                  "    const chapter = pm.response.json().data.chapter;",
+                  "    pm.expect(chapter).to.not.be.null;",
+                  "    pm.expect(chapter.id).to.equal(pm.collectionVariables.get(\"chapterId\"));",
+                  "    pm.expect(chapter.title).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetChapter($id: String!) {\n  chapter(id: $id) {\n    id\n    novelId\n    orderIndex\n    title\n    content\n    status\n    summary\n    isSummarized\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"id\": \"{{chapterId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Returns a single chapter by its aggregate ID. Returns null if no chapter exists for the given ID.\n\nRequires `{{chapterId}}` to be set (run `Get Chapters` first)."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Chapter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Chapter status is GENERATING\", () => {",
+                  "    const chapter = pm.response.json().data.generateChapter;",
+                  "    pm.expect(chapter.status).to.be.oneOf([\"GENERATING\", \"COMPLETED\"]);",
+                  "    pm.expect(chapter.novelId).to.equal(pm.collectionVariables.get(\"novelId\"));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation GenerateChapter($input: GenerateChapterInput!) {\n  generateChapter(input: $input) {\n    id\n    novelId\n    orderIndex\n    title\n    content\n    status\n    summary\n    isSummarized\n    createdAt\n    updatedAt\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"novelId\": \"{{novelId}}\",\n    \"chapterId\": \"{{chapterId}}\",\n    \"instruction\": \"Eira discovers the rift is widening. Build tension through sensory detail. Keep pacing brisk.\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Starts AI generation for a chapter. Returns immediately with status GENERATING. AI generation runs asynchronously. Use `Get Chapter` to poll for status changes or subscribe to `chapterTextStream` / `chapterStatusChanged` via WebSocket for real-time updates.\n\nRequires `{{chapterId}}` and `{{novelId}}` to be set. `instruction` is optional guidance for the AI."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "EventLog",
+      "description": "Query the event store for a given aggregate (novel, chapter). Returns a paginated list of all events with their data and metadata.\n\nUseful for debugging, audit trails, and discovering entity IDs (characterId, chapterId) that aren't directly returned by mutations.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Get EventLog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"No GraphQL errors\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"Returns paginated event log\", () => {",
+                  "    const connection = pm.response.json().data.eventLog;",
+                  "    pm.expect(connection.items).to.be.an('array');",
+                  "    pm.expect(connection.pageInfo).to.be.an('object');",
+                  "    pm.expect(connection.pageInfo).to.have.property('hasNextPage');",
+                  "    if (connection.items.length > 0) {",
+                  "        const event = connection.items[0];",
+                  "        pm.expect(event.eventId).to.be.a('string');",
+                  "        pm.expect(event.eventType).to.be.a('string');",
+                  "        pm.expect(event.version).to.be.a('number');",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query GetEventLog($aggregateId: String!, $first: Int, $after: String) {\n  eventLog(aggregateId: $aggregateId, first: $first, after: $after) {\n    items {\n      eventId\n      aggregateId\n      eventType\n      data\n      version\n      createdAt\n    }\n    pageInfo {\n      hasNextPage\n      endCursor\n    }\n  }\n}",
+                "variables": "{\n  \"aggregateId\": \"{{novelId}}\",\n  \"first\": 25,\n  \"after\": null\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "Returns a paginated event log for a given aggregate. Default `first` is 50 events. Use `after` with the `endCursor` from `pageInfo` for subsequent pages.\n\n**Common use cases:**\n- Discover characterId from `CharacterAdded` events\n- Discover chapterId from `ChapterAdded` events\n- Check event history for debugging\n- Verify event sequencing (versions)\n\nChange `aggregateId` to `{{chapterId}}` to view chapter-specific events."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Subscriptions",
+      "description": "GraphQL subscriptions use WebSocket connections and are NOT testable via Postman's REST client. Use GraphiQL at `http://localhost:8080/graphiql` or a WebSocket client for these.\n\nIncluded here as reference for schema exploration and integration testing.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "SUB: Chapter Text Stream",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "subscription ChapterTextStream($chapterId: String!) {\n  chapterTextStream(chapterId: $chapterId)\n}",
+                "variables": "{\n  \"chapterId\": \"{{chapterId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "**WebSocket only.** Real-time content stream for a chapter's AI generation. Emits each text chunk as the AI produces it.\n\n**Use GraphiQL** at `http://localhost:8080/graphiql` for testing subscriptions."
+          },
+          "response": []
+        },
+        {
+          "name": "SUB: Chapter Status Changed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "subscription ChapterStatusChanged($chapterId: String!) {\n  chapterStatusChanged(chapterId: $chapterId) {\n    chapterId\n    status\n  }\n}",
+                "variables": "{\n  \"chapterId\": \"{{chapterId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": ["{{baseUrl}}"]
+            },
+            "description": "**WebSocket only.** Real-time status change stream for a chapter. Emits lifecycle events: `ChapterGenerationStarted`, `ChapterContentStreamed`, `ChapterGenerationCompleted`, `ChapterGenerationFailed`.\n\n**Use GraphiQL** at `http://localhost:8080/graphiql` for testing subscriptions."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

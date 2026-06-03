@@ -1,0 +1,1 @@
+ALTER TABLE chapter_view ADD COLUMN IF NOT EXISTS plot TEXT;

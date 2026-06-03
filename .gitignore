@@ -1,0 +1,37 @@
+# Environment
+.env
+.env.local
+
+# Build artifacts
+build/
+.gradle/
+*.class
+
+# Dependencies
+node_modules/
+
+# Framework / runtime
+.next/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Test artifacts
+test-token.txt
+*.epub
+
+# Playwright & build logs
+.playwright-mcp/
+*.log
+hs_err_pid*.log
+.kotlin/
+
+# Build artifacts (TypeScript)
+*.tsbuildinfo
+next-env.d.ts
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,121 @@
+NOVELFLOW QA REPORT: GRAPHQL RESOLVER VERIFICATION
+====================================================
+Date: 2026-06-01
+Method: Source code reading of all resolver .kt files
+
+═══════════════════════════════════════════════════════════
+NovelResolver.kt (235 lines)
+═══════════════════════════════════════════════════════════
+Location: api/src/main/kotlin/.../resolver/NovelResolver.kt
+Dependencies: CommandBus, GetNovelHandler, ListNovelsHandler, GetEventLogHandler
+
+MUTATIONS (6):
+  1. createNovel(input: CreateNovelInput, ctx: MyContext): NovelReadModel
+     → CommandBus.send(CreateNovelCommand) → GetNovelHandler.handle()
+
+  2. addCharacter(input: AddCharacterInput, ctx: MyContext): NovelReadModel
+     → CommandBus.send(AddCharacterCommand) → GetNovelHandler.handle()
+
+  3. killCharacter(input: KillCharacterInput, ctx: MyContext): NovelReadModel
+     → CommandBus.send(KillCharacterCommand) → GetNovelHandler.handle()
+
+  4. addChapter(input: AddChapterInput, ctx: MyContext): NovelReadModel
+     → CommandBus.send(AddChapterCommand) → GetNovelHandler.handle()
+
+  5. publishNovel(input: PublishNovelInput, ctx: MyContext): NovelReadModel
+     → CommandBus.send(PublishNovelCommand) → GetNovelHandler.handle()
+
+  6. archiveNovel(input: ArchiveNovelInput, ctx: MyContext): NovelReadModel
+     → CommandBus.send(ArchiveNovelCommand) → GetNovelHandler.handle()
+
+QUERIES (3):
+  7. novel(id: String, ctx: MyContext): NovelReadModel?
+     → GetNovelHandler.handle(GetNovelQuery)
+
+  8. novels(first: Int=20, after: String?, ctx: MyContext): NovelConnection
+     → ListNovelsHandler.handle(ListNovelsQuery) → NovelConnection(items, PageInfo)
+
+  9. eventLog(aggregateId: String, first: Int=50, after: String?, ctx: MyContext): EventLogConnection
+     → GetEventLogHandler.handle(GetEventLogQuery) → EventLogConnection(items, PageInfo)
+
+TOTAL: 9 operations (6 mutations + 3 queries)
+Verdict: ✅ Matches expected 9 operations
+
+═══ NOTE ═══
+UnpublishNovelHandler exists in AppModule.kt line 118 but is NOT exposed in NovelResolver.
+This is documented in novelflow-postman.json as intentional — the resolver code suggestion
+for the unpublishNovel mutation exists in the collection notes.
+
+═══════════════════════════════════════════════════════════
+ChapterResolver.kt (95 lines)
+═══════════════════════════════════════════════════════════
+Location: api/src/main/kotlin/.../resolver/ChapterResolver.kt
+Dependencies: CommandBus, GetChapterHandler, ChapterReadRepository
+
+MUTATIONS (1):
+  1. generateChapter(input: GenerateChapterInput, ctx: MyContext): ChapterReadModel
+     → CommandBus.send(GenerateChapterCommand) → GetChapterHandler.handle()
+     Note: Does NOT block on AI completion — returns immediately with status=GENERATING
+
+QUERIES (2):
+  2. chapter(id: String, ctx: MyContext): ChapterReadModel?
+     → GetChapterHandler.handle(GetChapterQuery)
+
+  3. chapters(novelId: String, ctx: MyContext): List<ChapterReadModel>
+     → chapterReadRepository.findByNovelId(novelId)
+
+TOTAL: 3 operations (1 mutation + 2 queries)
+Verdict: ✅ Matches expected 3 operations
+
+═══════════════════════════════════════════════════════════
+SubscriptionResolver.kt (132 lines)
+═══════════════════════════════════════════════════════════
+Location: api/src/main/kotlin/.../resolver/SubscriptionResolver.kt
+Dependencies: InMemoryEventPublisher, ChapterReadRepository, NovelReadRepository
+
+SUBSCRIPTIONS (2):
+  1. chapterTextStream(chapterId: String, ctx: MyContext): Flow<String>
+     → Auth check (novel ownership via chapterId→novelId→authorId)
+     → eventPublisher.subscribe(chapterId)
+     → filterIsInstance<ChapterContentStreamed>
+     → map { it.chunk }
+     Schema: type Subscription { chapterTextStream(chapterId: String!): String! }
+
+  2. chapterStatusChanged(chapterId: String, ctx: MyContext): Flow<ChapterStatusUpdate>
+     → Same auth check as chapterTextStream
+     → eventPublisher.subscribe(chapterId)
+     → filterIsInstance<ChapterEvent>
+     → map { ChapterStatusUpdate(chapterId, eventType) }
+     Schema: type Subscription { chapterStatusChanged(chapterId: String!): ChapterStatusUpdate! }
+
+TOTAL: 2 subscriptions
+Verdict: ✅ Matches expected 2 subscriptions
+
+═══════════════════════════════════════════════════════════
+AuthMutation.kt (93 lines)
+═══════════════════════════════════════════════════════════
+Location: api/src/main/kotlin/.../resolver/AuthMutation.kt
+Dependencies: JwtService, PasswordHasher, AuthRepository
+
+MUTATIONS (2):
+  1. register(input: RegisterInput): AuthPayload
+     → email uniqueness check → hash password → persist user → generate JWT → AuthPayload
+
+  2. login(input: LoginInput): AuthPayload
+     → find by email → verify password → generate JWT → AuthPayload
+
+TOTAL: 2 mutations
+Verdict: ✅ Matches expected 2 operations
+
+═══════════════════════════════════════════════════════════
+GRAND TOTAL: 14 resolvers + 2 subscriptions = 16 operations
+  - NovelResolver:   6 mutations + 3 queries = 9
+  - ChapterResolver:  1 mutation  + 2 queries = 3
+  - AuthMutation:     2 mutations             = 2
+  - SubscriptionResolver: 2 subscriptions    = 2
+
+All resolver signatures match their command/query handler counterparts.
+All operations have proper GraphQLDescription annotations.
+All mutations delegate to CommandBus which maps to registered handlers in AppModule.kt.
+
+VERDICT: APPROVE ✅ — All 16 operations verified in source code.

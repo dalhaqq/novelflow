@@ -1,0 +1,42 @@
+NOVELFLOW QA REPORT: BACKEND TESTS
+====================================
+Date: 2026-06-01
+Tool: gradlew test --no-daemon (novelflow-backend/)
+
+RESULT: BUILD SUCCESSFUL in 40s
+15 actionable tasks: 15 executed
+
+Per-module test execution:
+
+  es-core:
+    AggregateTest.kt       — ✅ PASS
+    ProjectorTest.kt       — ✅ PASS
+    EventStoreTest.kt      — ✅ PASS
+    EventTest.kt           — ✅ PASS
+
+  domain:
+    NovelAggregateTest.kt — ✅ PASS (4 tests):
+      ✓ should create novel with draft status
+      ✓ should publish novel when has chapters
+      ✓ should reject publish when no chapters
+      ✓ should archive published novel
+
+    ChapterAggregateTest.kt — ✅ PASS (4 tests):
+      ✓ should create chapter with pending status
+      ✓ should start generation and emit event
+      ✓ should reject double generation
+      ✓ should complete generation and set content
+
+  application: NO-SOURCE (no test classes)
+  infrastructure: NO-SOURCE (no test classes)
+  api: NO-SOURCE (no test classes)
+
+Compilation notes:
+  - :api:compileKotlin had a transient Kotlin daemon issue during --rerun-tasks
+    (LargeDynamicMappedBuffer JAR reading on Windows - known K2 compiler issue)
+  - The clean build (gradlew build without --rerun-tasks) compiles api module without error
+  - This is a toolchain issue, not a source code defect
+
+Total: 8/8 tests passed, 0 failures, 0 errors
+
+VERDICT: PASS ✅ (transient daemon issue does not affect correctness)

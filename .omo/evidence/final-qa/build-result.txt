@@ -1,0 +1,25 @@
+NOVELFLOW QA REPORT: BACKEND BUILD
+====================================
+Date: 2026-06-01
+Tool: gradlew build --no-daemon (novelflow-backend/)
+Java: JDK 21.0.11 (Microsoft)
+Gradle: 8.13
+
+RESULT: BUILD SUCCESSFUL in 32s
+23 actionable tasks: 8 executed, 15 up-to-date
+
+Module build status:
+  es-core:       BUILD SUCCESSFUL (compileKotlin, test UP-TO-DATE)
+  domain:        BUILD SUCCESSFUL (compileKotlin, compileTestKotlin, test UP-TO-DATE)
+  application:   BUILD SUCCESSFUL (compileKotlin UP-TO-DATE)
+  infrastructure: BUILD SUCCESSFUL (compileKotlin UP-TO-DATE, resources processed)
+  api:           BUILD SUCCESSFUL (compileKotlin UP-TO-DATE, shadowJar, distTar, distZip)
+
+Compilation warnings (non-blocking):
+  - es-core/InMemoryCommandBus.kt:22 — Unnecessary non-null assertion (!!)
+  - application/handler/*.kt — 7 unchecked cast warnings (List<Event> to List<NovelEvent>/List<ChapterEvent>)
+    These are intentional per learnings.md (T31): "Unchecked cast follows existing handler patterns"
+
+SHADOW JAR: api/build/libs/novelflow-api-1.0.0-SNAPSHOT-all.jar built
+
+VERDICT: PASS ✅
